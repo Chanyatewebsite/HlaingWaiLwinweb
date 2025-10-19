@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>လှိုင်ဝေလွင် - WiFi ဝန်ဆောင်မှု</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans Myanmar',Arial;background:#f8fafc;margin:0;padding:16px;color:#111}
+    h1{font-size:20px;margin-bottom:12px}
+    .card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,0.06);margin:12px 0}
+    ul{padding:0;list-style:none;margin:0}
+    li{background:#fff;padding:14px;border-radius:10px;margin:10px 0;box-shadow:0 4px 14px rgba(0,0,0,0.06)}
+    .wifi{font-weight:600;font-size:15px}
+    .duration{margin-top:4px;color:#333}
+    .price{font-weight:700;color:#2563eb}
+    footer{margin-top:18px;font-size:13px;color:#555}
+    input[type=text],input[type=password],input[type=number]{width:100%;padding:10px;border-radius:8px;border:1px solid #d9e2ef}
+    button{padding:10px 12px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;touch-action: manipulation;}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .actions button{background:#ef4444}
+  </style>
+</head>
+<body>
+  <h1>လှိုင်ဝေလွင် - WiFi ဝန်ဆောင်မှု</h1>
+
+  <!-- ဝယ်ယူသူများအတွက် မြင်ကွင်း -->
+  <div id="customerView" class="card">
+    <h3>WiFi ဈေးနှုန်းများ</h3>
+    <ul id="priceList"></ul>
+    <footer>ဆက်သွယ်ရန် Kpay: <strong>09970573598</strong></footer>
+    <div style="margin-top:16px">
+      <button id="showLoginBtn" style="background:#10b981">အက်ဒမင် ဝင်ရန်</button>
+    </div>
+  </div>
+
+  <!-- အက်ဒမင် အကောင့်ဝင်ရန် မြင်ကွင်း -->
+  <div id="loginCard" class="card" style="display:none">
+    <h3>အက်ဒမင် အကောင့်ဝင်ရန်</h3>
+    <label>အီးမေးလ်</label>
+    <input id="email" type="text" placeholder="admin@example.com">
+    <label>စကားဝှက်</label>
+    <input id="password" type="password" placeholder="စကားဝှက်">
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button id="loginBtn">ဝင်မည်</button>
+      <button id="cancelLoginBtn" style="background:#6b7280">မလုပ်တော့ပါ</button>
+    </div>
+    <p style="font-size:13px;color:#666">ဆက်သွယ်ရန်Email ပါ<strong>chanyatewai2@gmail.com</strong> </p>
+  </div>
+
+  <!-- အက်ဒမင် ထိန်းချုပ်ရန် မြင်ကွင်း -->
+  <div id="adminPanel" class="card" style="display:none">
+    <h3>WiFi ဈေးနှုန်းစာရင်း စီမံခန့်ခွဲရန်</h3>
+    <div style="margin:10px 0;padding:10px;background:#f0f7ff;border-radius:8px">
+      <label>WiFi အမည်</label>
+      <input id="wifiName" type="text" placeholder="ဥပမာ - ချစ်သူအောင်">
+      <label>သုံးစွဲချိန်</label>
+      <input id="durationLabel" type="text" placeholder="၃၀ မိနစ်">
+      <label>ဈေးနှုန်း (ကျပ်)</label>
+      <input id="price" type="number" placeholder="၅၀၀">
+      <div style="margin-top:10px">
+        <button id="addBtn">ထည့်မည်</button>
+        <button id="logoutBtn" style="background:#ef4444;margin-left:8px">ထွက်မည်</button>
+      </div>
+    </div>
+
+    <table id="priceTable">
+      <thead>
+        <tr><th>WiFi အမည်</th><th>သုံးစွဲချိန်</th><th>ဈေးနှုန်း</th><th>လုပ်ဆောင်ချက်များ</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+<script>
+// ===== ပြင်ဆင်ချက်များ =====
+const ADMIN_EMAIL = 'chanyatewai2@gmail.com';
+const ADMIN_PASSWORD = 'Chan090';
+const STORAGE_KEY = 'hwa_prices_v1';
+let data = [];
+let editingItemId = null;
+
+// ===== လုပ်ဆောင်ချက်များ =====
+function loadData(){ 
+  try{ 
+    const raw = localStorage.getItem(STORAGE_KEY); 
+    data = raw ? JSON.parse(raw) : []; 
+  }catch(e){ 
+    data = []; 
+  } 
+}
+
+function saveData(){ 
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); 
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function numberWithCommas(x) {
+  return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function renderCustomer(){
+  const list = document.getElementById('priceList'); 
+  list.innerHTML='';
+  
+  if(data.length===0){ 
+    list.innerHTML='<li style="color:#666">ဈေးနှုန်းစာရင်း မရှိသေးပါ</li>'; 
+    return; 
+  }
+  
+  data.forEach(d=>{
+    const li=document.createElement('li');
+    li.innerHTML=`<div class="wifi">${escapeHtml(d.wifi)}</div><div class="duration">${escapeHtml(d.duration)} — <span class="price">${numberWithCommas(d.price)} ကျပ်</span></div>`;
+    list.appendChild(li);
+  });
+}
+
+function renderAdmin(){
+  const tbody=document.querySelector('#priceTable tbody'); 
+  tbody.innerHTML='';
+  
+  if(data.length===0){ 
+    tbody.innerHTML='<tr><td colspan="4" style="color:#666">အချက်အလက်များ မရှိသေးပါ</td></tr>'; 
+    return; 
+  }
+  
+  data.forEach(item=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${escapeHtml(item.wifi)}</td>
+      <td>${escapeHtml(item.duration)}</td>
+      <td>${numberWithCommas(item.price)} ကျပ်</td>
+      <td class="actions">
+        <button onclick="editItem('${item.id}')">ပြင်မည်</button>
+        <button onclick="deleteItem('${item.id}')" style="margin-left:6px">ဖျက်မည်</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function addItem(){
+  const wifiInput = document.getElementById('wifiName');
+  const durationInput = document.getElementById('durationLabel');
+  const priceInput = document.getElementById('price');
+  
+  const wifi = wifiInput.value.trim();
+  const duration = durationInput.value.trim();
+  const price = parseInt(priceInput.value, 10);
+  
+  if(!wifi || !duration || !price || isNaN(price)){
+    alert('ကျေးဇူးပြု၍ အကွက်အားလုံးကို ဖြည့်ပါ၊ ဈေးနှုန်းမှာ ဂဏန်းဖြစ်ရပါမည်');
+    return;
+  }
+  
+  if (editingItemId) {
+    // ရှိပြီးသား အချက်အလက်ကို ပြင်ဆင်ခြင်း
+    const index = data.findIndex(item => item.id === editingItemId);
+    if (index !== -1) {
+      data[index] = { id: editingItemId, wifi, duration, price };
+    }
+    editingItemId = null;
+    document.getElementById('addBtn').textContent = 'ထည့်မည်';
+  } else {
+    // အသစ် ထည့်သွင်းခြင်း
+    data.push({ id: Date.now().toString(), wifi, duration, price });
+  }
+  
+  saveData(); 
+  renderAdmin(); 
+  renderCustomer();
+  
+  // ဖောင်အား ရှင်းလင်းခြင်း
+  wifiInput.value = '';
+  durationInput.value = '';
+  priceInput.value = '';
+}
+
+function editItem(id){
+  const item = data.find(item => item.id === id);
+  if (!item) return;
+  
+  document.getElementById('wifiName').value = item.wifi;
+  document.getElementById('durationLabel').value = item.duration;
+  document.getElementById('price').value = item.price;
+  
+  editingItemId = id;
+  document.getElementById('addBtn').textContent = 'ပြင်မည်';
+}
+
+function deleteItem(id){
+  if (!confirm('ဤအချက်အလက်ကို ဖျက်ရန် သေချာပါသလား?')) return;
+  
+  data = data.filter(item => item.id !== id);
+  saveData();
+  renderAdmin();
+  renderCustomer();
+}
+
+function showLogin(){
+  document.getElementById('customerView').style.display = 'none';
+  document.getElementById('loginCard').style.display = 'block';
+  document.getElementById('adminPanel').style.display = 'none';
+}
+
+function hideLogin(){
+  document.getElementById('customerView').style.display = 'block';
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('adminPanel').style.display = 'none';
+}
+
+function showAdminPanel(){
+  document.getElementById('customerView').style.display = 'none';
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('adminPanel').style.display = 'block';
+}
+
+function login(){
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  
+  if(email === ADMIN_EMAIL && password === ADMIN_PASSWORD){
+    showAdminPanel();
+  } else {
+    alert('အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားယွင်းနေပါသည်');
+  }
+}
+
+function logout(){
+  editingItemId = null;
+  document.getElementById('wifiName').value = '';
+  document.getElementById('durationLabel').value = '';
+  document.getElementById('price').value = '';
+  document.getElementById('addBtn').textContent = 'ထည့်မည်';
+  
+  document.getElementById('email').value = '';
+  document.getElementById('password').value = '';
+  
+  document.getElementById('customerView').style.display = 'block';
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('adminPanel').style.display = 'none';
+}
+
+// ===== စတင်အလုပ်လုပ်ခြင်း =====
+document.addEventListener('DOMContentLoaded', function() {
+  loadData();
+  renderCustomer();
+  
+  // ဖြစ်ရပ်နားထောင်သူများ
+  document.getElementById('showLoginBtn').addEventListener('click', showLogin);
+  document.getElementById('cancelLoginBtn').addEventListener('click', hideLogin);
+  document.getElementById('loginBtn').addEventListener('click', login);
+  document.getElementById('addBtn').addEventListener('click', addItem);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  
+  // Enter ခလုတ်ဖြင့် အကောင့်ဝင်နိုင်ရန်
+  document.getElementById('password').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+      login();
+    }
+  });
+});
+</script>
+</body>
+</html>
